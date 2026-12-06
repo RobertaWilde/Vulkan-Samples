@@ -73,6 +73,7 @@ set(COMMON_FILES
     common/vk_common.h
     common/vk_initializers.h
     common/glm_common.h
+    common/material_variant_cache.h
     common/resource_caching.h
     common/helpers.h
     common/utils.h
@@ -86,6 +87,7 @@ set(COMMON_FILES
     common/vulkan_exception.h
     # Source Files
     common/ktx_common.cpp
+    common/material_variant_cache.cpp
     common/vk_common.cpp
     common/utils.cpp
     common/strings.cpp)

@@ -25,9 +25,9 @@ namespace vkb
 {
 struct DriverVersion
 {
-	uint16_t major;
-	uint16_t minor;
-	uint16_t patch;
+	uint16_t major{0};
+	uint16_t minor{0};
+	uint16_t patch{0};
 };
 
 namespace core
@@ -310,7 +310,7 @@ inline std::pair<std::vector<typename PhysicalDevice<bindingType>::PerformanceCo
 template <vkb::BindingType bindingType>
 inline DriverVersion PhysicalDevice<bindingType>::get_driver_version() const
 {
-	DriverVersion version;
+	DriverVersion version{};
 
 	switch (properties.vendorID)
 	{

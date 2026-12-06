@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "common/material_variant_cache.h"
 #include "core/hpp_pipeline_layout.h"
 #include "core/hpp_render_pass.h"
 #include "core/pipeline_layout.h"
@@ -509,6 +510,7 @@ class PipelineState
 	vkb::rendering::DepthStencilState<bindingType> const  &get_depth_stencil_state() const;
 	vkb::rendering::InputAssemblyState<bindingType> const &get_input_assembly_state() const;
 	vkb::rendering::MultisampleState<bindingType> const   &get_multisample_state() const;
+	vkb::MaterialMacroMap const                           &get_material_macros() const;
 	PipelineLayoutType const                              &get_pipeline_layout() const;
 	vkb::rendering::RasterizationState<bindingType> const &get_rasterization_state() const;
 	RenderPassType const                                  *get_render_pass() const;
@@ -522,6 +524,7 @@ class PipelineState
 	void                                                   set_depth_stencil_state(vkb::rendering::DepthStencilState<bindingType> const &depth_stencil_state);
 	void                                                   set_input_assembly_state(vkb::rendering::InputAssemblyState<bindingType> const &input_assembly_state);
 	void                                                   set_multisample_state(vkb::rendering::MultisampleState<bindingType> const &multisample_state);
+	void                                                   set_material_macros(vkb::MaterialMacroMap const &material_macros);
 	void                                                   set_pipeline_layout(PipelineLayoutType const &pipeline_layout);
 	void                                                   set_rasterization_state(vkb::rendering::RasterizationState<bindingType> const &rasterization_state);
 	void                                                   set_render_pass(RenderPassType const &render_pass);
@@ -545,6 +548,7 @@ class PipelineState
 	vkb::rendering::DepthStencilStateCpp        depth_stencil_state           = {};
 	bool                                        dirty                         = false;
 	vkb::rendering::InputAssemblyStateCpp       input_assembly_state          = {};
+	vkb::MaterialMacroMap                       material_macros               = {};
 	vkb::rendering::MultisampleStateCpp         multisample_state             = {};
 	vkb::core::HPPPipelineLayout const         *pipeline_layout               = nullptr;
 	vkb::rendering::RasterizationStateCpp       rasterization_state           = {};
@@ -632,6 +636,12 @@ inline typename PipelineState<bindingType>::PipelineLayoutType const &PipelineSt
 }
 
 template <BindingType bindingType>
+inline vkb::MaterialMacroMap const &PipelineState<bindingType>::get_material_macros() const
+{
+	return material_macros;
+}
+
+template <BindingType bindingType>
 inline vkb::rendering::RasterizationState<bindingType> const &PipelineState<bindingType>::get_rasterization_state() const
 {
 	if constexpr (bindingType == BindingType::Cpp)
@@ -701,6 +711,7 @@ inline void PipelineState<bindingType>::reset()
 	pipeline_layout = nullptr;
 	render_pass     = nullptr;
 	specialization_constant_state.reset();
+	material_macros      = {};
 	vertex_input_state   = {};
 	input_assembly_state = {};
 	rasterization_state  = {};
@@ -708,6 +719,16 @@ inline void PipelineState<bindingType>::reset()
 	depth_stencil_state  = {};
 	color_blend_state    = {};
 	subpass_index        = {0U};
+}
+
+template <BindingType bindingType>
+inline void PipelineState<bindingType>::set_material_macros(vkb::MaterialMacroMap const &new_material_macros)
+{
+	if (material_macros != new_material_macros)
+	{
+		material_macros = new_material_macros;
+		dirty           = true;
+	}
 }
 
 template <BindingType bindingType>

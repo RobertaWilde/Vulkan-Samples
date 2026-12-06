@@ -157,4 +157,10 @@ endif()
 
 # Add vulkan app (runs all samples)
 add_subdirectory(app)
+
+option(VKB_BUILD_TESTS "Build framework unit tests" OFF)
+if(VKB_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 endif ()

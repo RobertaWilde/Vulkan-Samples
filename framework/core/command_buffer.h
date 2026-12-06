@@ -246,6 +246,7 @@ class CommandBuffer
 	void set_depth_stencil_state(vkb::rendering::DepthStencilState<bindingType> const &state_info);
 	void set_input_assembly_state(vkb::rendering::InputAssemblyState<bindingType> const &state_info);
 	void set_line_width(float line_width);
+	void set_material_macros(vkb::MaterialMacroMap const &material_macros);
 	void set_multisample_state(vkb::rendering::MultisampleState<bindingType> const &state_info);
 	void set_rasterization_state(vkb::rendering::RasterizationState<bindingType> const &state_info);
 	void set_scissor(uint32_t first_scissor, std::vector<Rect2DType> const &scissors);
@@ -1307,6 +1308,12 @@ template <vkb::BindingType bindingType>
 inline void CommandBuffer<bindingType>::set_line_width(float line_width)
 {
 	this->get_resource().setLineWidth(line_width);
+}
+
+template <vkb::BindingType bindingType>
+inline void CommandBuffer<bindingType>::set_material_macros(vkb::MaterialMacroMap const &material_macros)
+{
+	pipeline_state.set_material_macros(material_macros);
 }
 
 template <vkb::BindingType bindingType>

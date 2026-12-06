@@ -23,10 +23,25 @@
 #include "core/hpp_pipeline.h"
 #include "core/hpp_pipeline_layout.h"
 
+#include <type_traits>
+
 namespace vkb
 {
 namespace
 {
+template <typename T>
+uint64_t pipeline_id(T pipeline)
+{
+	if constexpr (std::is_pointer_v<T>)
+	{
+		return reinterpret_cast<uint64_t>(pipeline);
+	}
+	else
+	{
+		return static_cast<uint64_t>(pipeline);
+	}
+}
+
 template <class T, class... A>
 T &request_resource(
     vkb::core::DeviceCpp &device, vkb::HPPResourceRecord &recorder, std::mutex &resource_mutex, std::unordered_map<std::size_t, T> &resources, A &...args)
@@ -41,7 +56,11 @@ T &request_resource(
 
 HPPResourceCache::HPPResourceCache(vkb::core::DeviceCpp &device) :
     device{device}
-{}
+{
+	auto driver_version = device.get_gpu().get_driver_version();
+	material_variant_cache = MaterialVariantCache{
+	    MaterialDriverVersion{driver_version.major, driver_version.minor, driver_version.patch}};
+}
 
 void HPPResourceCache::clear()
 {
@@ -61,6 +80,8 @@ void HPPResourceCache::clear_framebuffers()
 
 void HPPResourceCache::clear_pipelines()
 {
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+	material_variant_cache.invalidate_all();
 	state.graphics_pipelines.clear();
 	state.compute_pipelines.clear();
 }
@@ -72,7 +93,36 @@ const HPPResourceCacheState &HPPResourceCache::get_internal_state() const
 
 vkb::core::HPPComputePipeline &HPPResourceCache::request_compute_pipeline(vkb::rendering::PipelineStateCpp &pipeline_state)
 {
-	return request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines, pipeline_cache, pipeline_state);
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto key = material_variant_cache.make_key(pipeline_state.get_material_macros(),
+	                                          std::hash<vkb::rendering::PipelineStateCpp>{}(pipeline_state));
+
+	auto cached = material_variant_cache.lookup(key);
+	if (cached)
+	{
+		auto resource_it = state.compute_pipelines.find(cached.entry->resource_key);
+		if (resource_it != state.compute_pipelines.end() &&
+		    pipeline_id(static_cast<VkPipeline>(resource_it->second.get_handle())) == cached.entry->pipeline)
+		{
+			return resource_it->second;
+		}
+
+		material_variant_cache.invalidate(key);
+	}
+
+	std::size_t resource_key = 0U;
+	hash_param(resource_key, pipeline_cache, pipeline_state);
+
+	auto &pipeline = request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines,
+	                                  pipeline_cache, pipeline_state);
+
+	material_variant_cache.store(key,
+	                             pipeline_id(static_cast<VkPipeline>(pipeline.get_handle())),
+	                             MaterialVariantCache::Clock::now(),
+	                             resource_key);
+
+	return pipeline;
 }
 
 vkb::core::HPPDescriptorSet &HPPResourceCache::request_descriptor_set(vkb::core::HPPDescriptorSetLayout          &descriptor_set_layout,
@@ -98,7 +148,62 @@ vkb::core::HPPFramebuffer &HPPResourceCache::request_framebuffer(const vkb::rend
 
 vkb::core::HPPGraphicsPipeline &HPPResourceCache::request_graphics_pipeline(vkb::rendering::PipelineStateCpp &pipeline_state)
 {
-	return request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines, pipeline_cache, pipeline_state);
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto key = material_variant_cache.make_key(pipeline_state.get_material_macros(),
+	                                          std::hash<vkb::rendering::PipelineStateCpp>{}(pipeline_state));
+
+	auto cached = material_variant_cache.lookup(key);
+	if (cached)
+	{
+		auto resource_it = state.graphics_pipelines.find(cached.entry->resource_key);
+		if (resource_it != state.graphics_pipelines.end() &&
+		    pipeline_id(static_cast<VkPipeline>(resource_it->second.get_handle())) == cached.entry->pipeline)
+		{
+			return resource_it->second;
+		}
+
+		material_variant_cache.invalidate(key);
+	}
+
+	std::size_t resource_key = 0U;
+	hash_param(resource_key, pipeline_cache, pipeline_state);
+
+	auto &pipeline = request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines,
+	                                  pipeline_cache, pipeline_state);
+
+	material_variant_cache.store(key,
+	                             pipeline_id(static_cast<VkPipeline>(pipeline.get_handle())),
+	                             MaterialVariantCache::Clock::now(),
+	                             resource_key);
+
+	return pipeline;
+}
+
+vkb::MaterialVariantCache &HPPResourceCache::get_material_variant_cache()
+{
+	return material_variant_cache;
+}
+
+const vkb::MaterialVariantCache &HPPResourceCache::get_material_variant_cache() const
+{
+	return material_variant_cache;
+}
+
+std::size_t HPPResourceCache::update_driver_version(vkb::MaterialDriverVersion driver_version)
+{
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto previous = material_variant_cache.get_driver_version();
+	auto removed  = material_variant_cache.update_driver_version(driver_version);
+
+	if (previous != driver_version)
+	{
+		state.graphics_pipelines.clear();
+		state.compute_pipelines.clear();
+	}
+
+	return removed;
 }
 
 vkb::core::HPPPipelineLayout &HPPResourceCache::request_pipeline_layout(const std::vector<vkb::core::ShaderModuleCpp *> &shader_modules)

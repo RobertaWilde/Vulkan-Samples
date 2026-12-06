@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "common/helpers.h"
+#include "common/material_variant_cache.h"
 #include "core/descriptor_pool.h"
 #include "core/descriptor_set.h"
 #include "core/descriptor_set_layout.h"
@@ -122,6 +123,17 @@ class ResourceCache
 
 	void clear_pipelines();
 
+	MaterialVariantCache       &get_material_variant_cache();
+	const MaterialVariantCache &get_material_variant_cache() const;
+
+	/**
+	 * @brief Change the driver version used by the material variant cache.
+	 *
+	 * A driver change invalidates every variant row and all compiled pipelines.
+	 * @return Number of invalidated variant rows.
+	 */
+	std::size_t update_driver_version(MaterialDriverVersion driver_version);
+
 	/// @brief Update those descriptor sets referring to old views
 	/// @param old_views Old image views referred by descriptor sets
 	/// @param new_views New image views to be referred
@@ -159,5 +171,8 @@ class ResourceCache
 	std::mutex compute_pipeline_mutex;
 
 	std::mutex framebuffer_mutex;
+
+	std::mutex           material_variant_mutex;
+	MaterialVariantCache material_variant_cache;
 };
 }        // namespace vkb

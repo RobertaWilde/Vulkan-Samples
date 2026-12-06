@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include "common/helpers.h"
+#include "common/material_variant_cache.h"
 #include "common/vk_common.h"
 #include "common/vulkan_exception.h"
 #include "filesystem/legacy.h"
@@ -107,13 +109,25 @@ class ShaderVariant
 	 */
 	void add_runtime_array_size(std::string const &runtime_array_name, size_t size);
 
+	/**
+	 * @brief Add a preprocessor macro that is part of the material variant identity.
+	 * @param macro_name Macro name, for example HAS_BASE_COLOR_TEX.
+	 * @param macro_value Macro value, defaults to 1.
+	 */
+	void add_macro(std::string const &macro_name, std::string const &macro_value = "1");
+
 	void                                           clear();
 	size_t                                         get_id() const;
+	vkb::MaterialMacroMap const                   &get_macros() const;
 	std::unordered_map<std::string, size_t> const &get_runtime_array_sizes() const;
+	void                                           set_macros(vkb::MaterialMacroMap const &macros);
 	void                                           set_runtime_array_sizes(std::unordered_map<std::string, size_t> const &sizes);
 
   private:
-	size_t                                  id;
+	void update_id();
+
+	size_t                                  id{0};
+	vkb::MaterialMacroMap                   macros;
 	std::unordered_map<std::string, size_t> runtime_array_sizes;
 };
 
@@ -203,10 +217,18 @@ namespace core
 inline void ShaderVariant::add_runtime_array_size(std::string const &runtime_array_name, size_t size)
 {
 	runtime_array_sizes[runtime_array_name] = size;
+	update_id();
+}
+
+inline void ShaderVariant::add_macro(std::string const &macro_name, std::string const &macro_value)
+{
+	macros[macro_name] = macro_value;
+	update_id();
 }
 
 inline void ShaderVariant::clear()
 {
+	macros.clear();
 	runtime_array_sizes.clear();
 	id = 0;
 }
@@ -216,14 +238,48 @@ inline size_t ShaderVariant::get_id() const
 	return id;
 }
 
+inline vkb::MaterialMacroMap const &ShaderVariant::get_macros() const
+{
+	return macros;
+}
+
 inline std::unordered_map<std::string, size_t> const &ShaderVariant::get_runtime_array_sizes() const
 {
 	return runtime_array_sizes;
 }
 
+inline void ShaderVariant::set_macros(vkb::MaterialMacroMap const &new_macros)
+{
+	macros = new_macros;
+	update_id();
+}
+
 inline void ShaderVariant::set_runtime_array_sizes(std::unordered_map<std::string, size_t> const &sizes)
 {
 	runtime_array_sizes = sizes;
+	update_id();
+}
+
+inline void ShaderVariant::update_id()
+{
+	std::size_t result = 0;
+	for (const auto &[macro_name, macro_value] : macros)
+	{
+		vkb::hash_combine(result, macro_name);
+		vkb::hash_combine(result, macro_value);
+	}
+
+	std::vector<std::pair<std::string, size_t>> sorted_runtime_array_sizes(runtime_array_sizes.begin(),
+	                                                                       runtime_array_sizes.end());
+	std::sort(sorted_runtime_array_sizes.begin(), sorted_runtime_array_sizes.end(),
+	          [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
+
+	for (const auto &[array_name, array_size] : sorted_runtime_array_sizes)
+	{
+		vkb::hash_combine(result, array_name);
+		vkb::hash_combine(result, array_size);
+	}
+	id = result;
 }
 
 inline ShaderSource::ShaderSource(std::string const &filename) :

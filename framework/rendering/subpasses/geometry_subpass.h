@@ -504,6 +504,8 @@ inline void GeometrySubpass<bindingType>::draw_submesh_impl(vkb::core::CommandBu
 		    reinterpret_cast<vkb::core::CommandBufferC &>(command_buffer), static_cast<VkFrontFace>(front_face), sub_mesh.get_material()->is_double_sided());
 	}
 
+	command_buffer.set_material_macros(sub_mesh.get_shader_variant().get_macros());
+
 	vkb::rendering::MultisampleStateCpp multisample_state{.rasterization_samples = this->get_sample_count_impl()};
 	command_buffer.set_multisample_state(multisample_state);
 

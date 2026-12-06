@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "common/material_variant_cache.h"
 #include "core/hpp_descriptor_set.h"
 #include "core/hpp_framebuffer.h"
 #include "core/hpp_pipeline.h"
@@ -82,6 +83,9 @@ class HPPResourceCache
 	void                               clear_framebuffers();
 	void                               clear_pipelines();
 	const HPPResourceCacheState       &get_internal_state() const;
+	vkb::MaterialVariantCache         &get_material_variant_cache();
+	const vkb::MaterialVariantCache   &get_material_variant_cache() const;
+	std::size_t                        update_driver_version(vkb::MaterialDriverVersion driver_version);
 	vkb::core::HPPComputePipeline     &request_compute_pipeline(vkb::rendering::PipelineStateCpp &pipeline_state);
 	vkb::core::HPPDescriptorSet       &request_descriptor_set(vkb::core::HPPDescriptorSetLayout          &descriptor_set_layout,
 	                                                          const BindingMap<vk::DescriptorBufferInfo> &buffer_infos,
@@ -121,5 +125,7 @@ class HPPResourceCache
 	std::mutex             render_pass_mutex           = {};
 	std::mutex             compute_pipeline_mutex      = {};
 	std::mutex             framebuffer_mutex           = {};
+	std::mutex             material_variant_mutex      = {};
+	MaterialVariantCache   material_variant_cache      = {};
 };
 }        // namespace vkb

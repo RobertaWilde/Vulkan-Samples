@@ -17,6 +17,8 @@
 
 #include "resource_cache.h"
 
+#include <type_traits>
+
 #include "common/resource_caching.h"
 #include "core/device.h"
 
@@ -24,6 +26,19 @@ namespace vkb
 {
 namespace
 {
+template <typename T>
+uint64_t pipeline_id(T pipeline)
+{
+	if constexpr (std::is_pointer_v<T>)
+	{
+		return reinterpret_cast<uint64_t>(pipeline);
+	}
+	else
+	{
+		return static_cast<uint64_t>(pipeline);
+	}
+}
+
 template <class T, class... A>
 T &request_resource(vkb::core::DeviceC &device, ResourceRecord &recorder, std::mutex &resource_mutex, std::unordered_map<std::size_t, T> &resources, A &...args)
 {
@@ -38,6 +53,9 @@ T &request_resource(vkb::core::DeviceC &device, ResourceRecord &recorder, std::m
 ResourceCache::ResourceCache(vkb::core::DeviceC &device) :
     device{device}
 {
+	auto driver_version = device.get_gpu().get_driver_version();
+	material_variant_cache = MaterialVariantCache{
+	    MaterialDriverVersion{driver_version.major, driver_version.minor, driver_version.patch}};
 }
 
 void ResourceCache::warmup(const std::vector<uint8_t> &data)
@@ -77,12 +95,71 @@ DescriptorSetLayout &ResourceCache::request_descriptor_set_layout(const uint32_t
 
 GraphicsPipeline &ResourceCache::request_graphics_pipeline(vkb::rendering::PipelineStateC &pipeline_state)
 {
-	return request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines, pipeline_cache, pipeline_state);
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto key = material_variant_cache.make_key(pipeline_state.get_material_macros(),
+	                                          std::hash<vkb::rendering::PipelineStateC>{}(pipeline_state));
+
+	auto cached = material_variant_cache.lookup(key);
+	if (cached)
+	{
+		auto resource_it = state.graphics_pipelines.find(cached.entry->resource_key);
+		if (resource_it != state.graphics_pipelines.end() &&
+		    pipeline_id(resource_it->second.get_handle()) == cached.entry->pipeline)
+		{
+			return resource_it->second;
+		}
+
+		// The cached row no longer points at a live pipeline.
+		material_variant_cache.invalidate(key);
+	}
+
+	std::size_t resource_key = 0U;
+	hash_param(resource_key, pipeline_cache, pipeline_state);
+
+	auto &pipeline = request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines,
+	                                  pipeline_cache, pipeline_state);
+
+	material_variant_cache.store(key,
+	                             pipeline_id(pipeline.get_handle()),
+	                             MaterialVariantCache::Clock::now(),
+	                             resource_key);
+
+	return pipeline;
 }
 
 ComputePipeline &ResourceCache::request_compute_pipeline(vkb::rendering::PipelineStateC &pipeline_state)
 {
-	return request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines, pipeline_cache, pipeline_state);
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto key = material_variant_cache.make_key(pipeline_state.get_material_macros(),
+	                                          std::hash<vkb::rendering::PipelineStateC>{}(pipeline_state));
+
+	auto cached = material_variant_cache.lookup(key);
+	if (cached)
+	{
+		auto resource_it = state.compute_pipelines.find(cached.entry->resource_key);
+		if (resource_it != state.compute_pipelines.end() &&
+		    pipeline_id(resource_it->second.get_handle()) == cached.entry->pipeline)
+		{
+			return resource_it->second;
+		}
+
+		material_variant_cache.invalidate(key);
+	}
+
+	std::size_t resource_key = 0U;
+	hash_param(resource_key, pipeline_cache, pipeline_state);
+
+	auto &pipeline = request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines,
+	                                  pipeline_cache, pipeline_state);
+
+	material_variant_cache.store(key,
+	                             pipeline_id(pipeline.get_handle()),
+	                             MaterialVariantCache::Clock::now(),
+	                             resource_key);
+
+	return pipeline;
 }
 
 DescriptorSet &ResourceCache::request_descriptor_set(DescriptorSetLayout &descriptor_set_layout, const BindingMap<VkDescriptorBufferInfo> &buffer_infos, const BindingMap<VkDescriptorImageInfo> &image_infos)
@@ -103,8 +180,37 @@ Framebuffer &ResourceCache::request_framebuffer(const vkb::rendering::RenderTarg
 
 void ResourceCache::clear_pipelines()
 {
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+	material_variant_cache.invalidate_all();
 	state.graphics_pipelines.clear();
 	state.compute_pipelines.clear();
+}
+
+MaterialVariantCache &ResourceCache::get_material_variant_cache()
+{
+	return material_variant_cache;
+}
+
+const MaterialVariantCache &ResourceCache::get_material_variant_cache() const
+{
+	return material_variant_cache;
+}
+
+std::size_t ResourceCache::update_driver_version(MaterialDriverVersion driver_version)
+{
+	std::lock_guard<std::mutex> variant_guard(material_variant_mutex);
+
+	auto previous = material_variant_cache.get_driver_version();
+	auto removed  = material_variant_cache.update_driver_version(driver_version);
+
+	if (previous != driver_version)
+	{
+		// Pipeline objects created by the previous driver must not be reused.
+		state.graphics_pipelines.clear();
+		state.compute_pipelines.clear();
+	}
+
+	return removed;
 }
 
 void ResourceCache::update_descriptor_sets(const std::vector<core::ImageView> &old_views, const std::vector<core::ImageView> &new_views)

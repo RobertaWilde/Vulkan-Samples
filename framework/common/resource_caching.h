@@ -539,6 +539,12 @@ struct hash<vkb::rendering::PipelineStateCpp>
 
 		vkb::hash_combine(result, pipeline_state.get_subpass_index());
 
+		for (const auto &[macro_name, macro_value] : pipeline_state.get_material_macros())
+		{
+			vkb::hash_combine(result, macro_name);
+			vkb::hash_combine(result, macro_value);
+		}
+
 		auto const &vertex_input_state = pipeline_state.get_vertex_input_state();
 		for (auto const &attribute : vertex_input_state.attributes)
 		{

@@ -229,3 +229,48 @@ shader_stages[0] = load_shader("vs.vert", VK_SHADER_STAGE_VERTEX_BIT);
 shader_stages[1] = load_shader("fs.frag", VK_SHADER_STAGE_FRAGMENT_BIT);
 VK_CHECK(vkCreateGraphicsPipelines(get_device().get_handle(), pipeline_cache, 1, &pipeline_create_info, nullptr, &pipeline));
 ----
+
+=== Material variant compile cache
+
+Changing a material property can produce a new macro combination and pipeline
+state. `vkb::MaterialVariantCache` records each compiled variant as a row:
+
+[cols="1,4"]
+|===
+| Column | Meaning
+
+| Variant key | Canonical macro name/value pairs, the complete pipeline state
+                  fingerprint and the driver version.
+| Pipeline | The compiled `VkPipeline` handle.
+| Compile time | When the pipeline was compiled.
+| Driver version | The driver that compiled the row.
+|===
+
+Material macros can be recorded on the sub-mesh variant:
+
+[,cpp]
+----
+sub_mesh.get_mut_shader_variant().add_macro("HAS_BASE_COLOR_TEX");
+----
+
+`vkb::ResourceCache` consults the table before calling
+`vkCreateGraphicsPipelines`/`vkCreateComputePipelines`, so a material edit only
+compiles variants whose key actually changed. The cache uses exact key
+comparison inside hash buckets, which keeps different keys safe even if their
+hash collides.
+
+Invalidation rules:
+
+* A different macro combination, pipeline state fingerprint, variant name or
+  driver version is a miss and triggers compilation.
+* Calling `update_driver_version()` removes every row and every compiled
+  pipeline; rows from the old driver are never reused.
+* A null pipeline, a row/key driver mismatch, a malformed serialized header, a
+  truncated payload or a bad checksum is rejected. Deserialization is
+  transactional and leaves the live table unchanged on failure.
+* Storing an existing key with a different pipeline replaces the row and
+  reports a conflict rather than returning a stale pipeline.
+
+The cache is deliberately lightweight: 1000 variant lookups and hit checks are
+covered by the `material_variant_cache_test` budget of 20 ms (typically well
+under 1 ms).

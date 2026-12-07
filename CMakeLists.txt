@@ -37,6 +37,8 @@ cmake_minimum_required(VERSION 3.16)
 
 project(vulkan_samples)
 
+option(VKB_BUILD_GPU_TIMESTAMP_TESTS "Build GPU timestamp calibration correctness and performance checks" OFF)
+
 if(VKB_GENERATE_ANTORA_SITE)
     add_subdirectory(antora)
 else ()
@@ -140,6 +142,10 @@ include(global_options)
 include(sample_helper)
 include(check_atomic)
 include(component_helper)
+
+if(VKB_BUILD_GPU_TIMESTAMP_TESTS)
+    add_subdirectory(tests/gpu_timestamp_calibration)
+endif()
 
 # Add third party libraries
 add_subdirectory(third_party)

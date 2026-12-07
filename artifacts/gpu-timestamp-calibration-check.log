@@ -1,0 +1,45 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Vulkan headers/loader not found; skipping the optional Vulkan smoke test (device-free calibration checks still run)
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/vkb-gpu-timestamp-calibration-build-226834
+[ 66%] Building CXX object CMakeFiles/vkb_gpu_timestamp_calibration_check.dir/home/dev/feedback/uid73001/framework/common/gpu_timestamp_calibrator.cpp.o
+[ 66%] Building CXX object CMakeFiles/vkb_gpu_timestamp_calibration_check.dir/gpu_timestamp_calibration_check.cpp.o
+[100%] Linking CXX executable vkb_gpu_timestamp_calibration_check
+[100%] Built target vkb_gpu_timestamp_calibration_check
+[ RUN      ] query-frame-start-end-calibrated table structure and CSV
+---- query-frame-start-end-calibrated table (CSV) ----
+query_id,frame_id,start_timestamp,end_timestamp,calibrated_value_ns,raw_duration_ns,overhead_deducted_ns,settled_frame_id,pool_index,end_pool,start_slot,end_slot,state,flags
+0,1,1000,21000,20000.000,20000.000,0.000,1,0,0,255,254,settled,0
+1,1,100000,150000,50000.000,50000.000,0.000,1,0,0,253,252,settled,0
+2,2,200000,212345,12345.000,12345.000,0.000,2,0,0,251,250,settled,0
+------------------------------------------------------
+[       OK ] query-frame-start-end-calibrated table structure and CSV
+[ RUN      ] half-measurement scale bug and deviation evaluation
+[DEVIATION] naive period=1.0: bias=-50000.0 ns rel=-0.500 scale_error=1; calibrated period=2.0: rel=0.000
+[       OK ] half-measurement scale bug and deviation evaluation
+[ RUN      ] driver overhead calibration and deduction
+[CALIBRATION] driver overhead median=800.0 ns (min=760.0 mean=801.7 sd=18.57)
+[       OK ] driver overhead calibration and deduction
+[ RUN      ] query pool reuse across frames
+[       OK ] query pool reuse across frames
+[ RUN      ] boundary: query pool exhaustion (FailRow and Grow)
+[BOUNDARY] pool exhaustion: FailRow rejected 2 rows and recovered after recycle; Grow created 1 overflow pool(s)
+[       OK ] boundary: query pool exhaustion (FailRow and Grow)
+[ RUN      ] boundary: timestamp unavailable and not-ready
+[       OK ] boundary: timestamp unavailable and not-ready
+[ RUN      ] boundary: cross-frame query alignment
+[FRAME ALIGN] 4 frame-1 queries settled in frame 2; table keeps frame_id=1 and records settled_frame_id=2
+[       OK ] boundary: cross-frame query alignment
+[ RUN      ] boundary: timestamp regression and counter wrap
+[BOUNDARY] regression row rejected from stats; 32-bit wrap decoded as 32 ticks
+[       OK ] boundary: timestamp regression and counter wrap
+[ RUN      ] performance gate: 64 queries settled per frame <= 0.1 ms
+[BENCHMARK] settle 64 queries/frame: best=0.340 us median=0.350 us p95=0.640 us worst=10.540 us (gate <= 100 us) sink=19804800.0
+[       OK ] performance gate: 64 queries settled per frame <= 0.1 ms
+[  PASSED  ] all GPU timestamp calibration checks and the 64-query/0.1 ms gate (502 assertions)

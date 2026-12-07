@@ -1,0 +1,76 @@
+////
+- Copyright (c) 2026, RobertaWilde and Contributors
+-
+- SPDX-License-Identifier: Apache-2.0
+////
+
+= GPU timestamp calibration checks
+
+The device-free acceptance suite for `framework/common/gpu_timestamp_calibrator.h`.
+It exercises the calibration ledger that answers the profiling complaint
+*"timestamp measurements report half of the real time"*: raw GPU ticks must be
+converted with `VkPhysicalDeviceLimits::timestampPeriod`, driver/measurement
+overhead must be calibrated and deducted, and every row must be aligned to the
+frame that submitted the work and settled once per frame.
+
+== The table
+
+`vkb::gpu_timing::GpuTimestampCalibrator::table()` returns the required ledger,
+one `TimestampTableRow` per timed GPU query with the columns
+
+[cols="1,1,1,1,1"]
+|===
+| query (`query_id`) | frame (`frame_id`) | start moment (`start_timestamp`) | end moment (`end_timestamp`) | calibrated value (`calibrated_value_ns`)
+|===
+
+The CSV export (`to_csv()`) leads with exactly
+`query_id,frame_id,start_timestamp,end_timestamp,calibrated_value_ns` and adds the
+raw duration, deducted overhead, settlement frame, pool/slot ids, state and flags.
+`settle_frame(frame, batch)` settles the table every frame; rows that are not
+ready stay `Pending` and resolve in a later frame without losing their submission
+frame alignment.
+
+== Coverage
+
+- Table structure, column order and CSV layout; per-frame settlement counts.
+- The half-time failure: ignoring `timestampPeriod` produces a `~-50%` relative
+  bias that `DeviationEvaluator` flags as a scale error; the period-calibrated
+  path recovers the reference with zero bias.
+- Driver overhead calibration from empty start/end pairs (robust median +
+  outliers), overhead deduction and zero-clamping for sub-overhead regions.
+- Query-pool slot reuse across frames and LIFO recycling after settlement.
+- Boundary: query-pool exhaustion under both `FailRow` (rows become
+  `Exhausted`, then recover after recycling) and `GrowOverflowPool` (overflow
+  pools are created transparently).
+- Boundary: timestamps unavailable (device capability gate or invalid result
+  data) and `VK_NOT_READY` polling.
+- Boundary: cross-frame queries (frame-1 rows resolved in frame 2 keep
+  `frame_id=1` and record `settled_frame_id=2`, slots stay held until resolved).
+- Boundary: timestamp regression (mid-range backwards jump is flagged
+  `Regressed` and excluded from statistics) versus a legitimate
+  `timestampValidBits` counter wrap (decoded wrap-aware).
+- Performance gate: settling 64 queries per frame must take at most `0.1 ms`
+  of CPU time. The Release benchmark reports best/median/p95/worst and asserts
+  best and median are below the gate.
+
+An optional `gpu_timestamp_vulkan_smoke` target compiles
+`framework/common/gpu_timestamp_vulkan.h` and runs the full path on a real
+Vulkan device when headers and the loader are found; it prints `[SKIP]` and
+exits successfully on machines without Vulkan.
+
+== Run
+
+----
+./tests/gpu_timestamp_calibration/run_checks.sh
+----
+
+or configure the standalone target with CMake:
+
+----
+cmake -S tests/gpu_timestamp_calibration -B build-gts -DCMAKE_BUILD_TYPE=Release
+cmake --build build-gts --parallel
+./build-gts/vkb_gpu_timestamp_calibration_check
+----
+
+The check is also wired into the main build behind
+`-DVKB_BUILD_GPU_TIMESTAMP_TESTS=ON`.

@@ -262,3 +262,70 @@ This is pretty much the same as the `vkCmdWriteTimestamp` function used in this 
 == Verdict
 
 Even though timestamp queries are limited due to how a GPU works, they can still be useful for profiling and finding performance GPU bottlenecks.
+
+== Calibration, overhead deduction and deviation evaluation
+
+Raw timestamp ticks are not durations: a measurement that forgets
+`VkPhysicalDeviceLimits::timestampPeriod` converts ticks with the wrong scale and
+can report half (or twice) of the real GPU time. The framework now ships a
+device-free calibration ledger in `framework/common/gpu_timestamp_calibrator.h`
+(`vkb::gpu_timing::GpuTimestampCalibrator`) that turns raw timestamp pairs into
+trustworthy per-frame measurements.
+
+The ledger is the required `查询 - 帧 - 起止时刻 - 校准值` table: every timed
+query is one `TimestampTableRow` carrying `query_id`, `frame_id`,
+`start_timestamp`, `end_timestamp` and `calibrated_value_ns`, plus the raw
+period-converted duration, the deducted overhead, the frame in which results
+were resolved and the backing query-pool slots. `to_csv()` exports the table
+with those five columns first, and `settle_frame()` settles the whole table at
+the end of each frame.
+
+The calibration pipeline covers the sources of error called out in profiling:
+
+* *Scale calibration* - ticks are converted with the device `timestampPeriod`
+  and the queue family `timestampValidBits`; counter wrap is decoded
+  wrap-aware, while a mid-range backwards jump is classified as a timestamp
+  regression and excluded from statistics.
+* *Driver/measurement overhead* - empty start/end timestamp pairs (no GPU work
+  between the two writes) are collected and summarized with a robust median;
+  the calibrated overhead is deducted from every region and sub-overhead
+  regions clamp to zero instead of going negative.
+* *Query-pool reuse* - `QueryPoolReuseAllocator` recycles slots only after their
+  results have been settled, so a slot is never reset while GPU work may use it.
+  Pool exhaustion is an explicit boundary: `FailRow` marks the overflow query as
+  `Exhausted` and recovers after recycling, while `GrowOverflowPool` creates
+  additional overflow pools transparently.
+* *Frame alignment and cross-frame queries* - rows stay aligned to the frame
+  that submitted the work; a result that arrives one or more frames later
+  (`VK_NOT_READY` polling) remains `Pending`, keeps its slots, and is settled
+  with `settled_frame_id` recording the resolution frame and a `CrossFrame`
+  flag.
+* *Deviation evaluation* - `DeviationEvaluator` compares calibrated durations
+  against known-good references and reports bias, relative bias, RMSE, maximum
+  error and a scale-error flag. Feeding a device with a `2 ns/tick` period
+  through a `1 ns/tick` conversion reproduces the reported half-time result
+  (`relative_bias = -0.5`) and is detected as a scale error; the period-correct
+  path returns zero bias.
+
+`framework/common/gpu_timestamp_vulkan.h` is the thin Vulkan backend: it
+inspects `timestampPeriod`/`timestampValidBits`, creates one `VkQueryPool` per
+logical allocator pool, records `vkCmdResetQueryPool`/`vkCmdWriteTimestamp`
+into a command buffer and reads results with `vkGetQueryPoolResults`
+(`VK_QUERY_RESULT_64_BIT`, optional `VK_QUERY_RESULT_WAIT_BIT`).
+
+The acceptance suite lives in `tests/gpu_timestamp_calibration/`. It covers the
+table layout, the half-time scale failure, overhead calibration/deduction,
+pool reuse and exhaustion, timestamp unavailability/not-ready, cross-frame
+alignment and regression/wrap, and enforces the performance gate that settling
+64 queries per frame costs at most `0.1 ms` (Release measurements are around
+`0.4 us` median on a development machine). Run it with:
+
+----
+./tests/gpu_timestamp_calibration/run_checks.sh
+----
+
+When Vulkan headers and a loader are available, the same CMake configuration
+also builds `gpu_timestamp_vulkan_smoke`, which runs the adapter end-to-end on a
+real device (it prints `[SKIP]` and succeeds when no Vulkan device exists).
+The checks are also wired into the main build with
+`-DVKB_BUILD_GPU_TIMESTAMP_TESTS=ON`.

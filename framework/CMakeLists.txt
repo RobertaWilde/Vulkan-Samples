@@ -78,6 +78,7 @@ set(COMMON_FILES
     common/utils.h
     common/strings.h
     common/tags.h
+    common/barrier_planner.h
     common/hpp_resource_caching.h
     common/hpp_strings.h
     common/hpp_utils.h
@@ -88,7 +89,8 @@ set(COMMON_FILES
     common/ktx_common.cpp
     common/vk_common.cpp
     common/utils.cpp
-    common/strings.cpp)
+    common/strings.cpp
+    common/barrier_planner.cpp)
 
 set(GEOMETRY_FILES
     # Header Files

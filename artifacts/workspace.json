@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid72126",
+  "B": "/home/dev/feedback/uid72126",
+  "sha": "952f4ad8c334d512e970e1e0284adf689037bb06",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "KhronosGroup",
+    "repo": "Vulkan-Samples",
+    "sha": "952f4ad8c334d512e970e1e0284adf689037bb06"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "Vulkan-Samples",
+    "cloneUrl": "https://github.com/RobertaWilde/Vulkan-Samples.git"
+  },
+  "at": "2026-12-06T20:45:00.511Z"
+}

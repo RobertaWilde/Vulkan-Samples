@@ -1,0 +1,20 @@
+[ RUN      ] same-resource read/write hazard matrix
+[       OK ] same-resource read/write hazard matrix
+[ RUN      ] cross-queue same family with sync
+[       OK ] cross-queue same family with sync
+[ RUN      ] cross-family image transfer pair
+[       OK ] cross-family image transfer pair
+[ RUN      ] multi-stage dependency chain
+[       OK ] multi-stage dependency chain
+[ RUN      ] dependency cycle rejection
+[       OK ] dependency cycle rejection
+[ RUN      ] validator missing/weak barrier reports
+[       OK ] validator missing/weak barrier reports
+[ RUN      ] Vulkan 2 recording adapter
+[       OK ] Vulkan 2 recording adapter
+[ RUN      ] recording-frame derivation API
+[       OK ] recording-frame derivation API
+[ RUN      ] 10000 resource derivation performance gate
+[ BENCHMARK ] 10000 resources / 20000 uses: best=0.678647 ms median=0.855861 ms p95=1.773455 ms barriers=10000 sink=5411661752910000
+[       OK ] 10000 resource derivation performance gate
+[  PASSED  ] all barrier planner checks and performance gate

@@ -124,6 +124,33 @@ Pipeline bubbles have disappeared and frame time has improved by 13%.
 
 image::./images/sample_frag_to_frag.jpg[Sample - Frag to frag]
 
+== Minimal barrier derivation
+
+The framework also includes a recording-time barrier planner in `framework/common/barrier_planner.h`.
+It separates the frame description (`ResourceSpec`, `OperationSpec`, `ResourceUse`, and `Dependency`) from the Vulkan recording call.
+`derive_frame()` walks the ordered read/write sets for every resource, detects conflicting accesses, and produces an explicit
+``resource - stage - access type - required barrier'' table (`BarrierPlan::table`).
+The table rows point to minimal `BarrierRequirement` entries; same-queue hazards use one local barrier, while queue-family and
+cross-queue boundaries use release/acquire pairs and retain the synchronization point.
+
+`validate_frame()` independently checks that every table row matches a resource use, every referenced barrier and call exists,
+the source and destination stage/access masks cover the adjacent uses, cross-queue access has synchronization evidence, and
+the operation dependency graph has no cycle.
+`build_vulkan_dependency()` and `record_plan_vulkan()` lower a planned call to `VkBufferMemoryBarrier2`/`VkImageMemoryBarrier2`
+and `VkDependencyInfo`; the recording callback makes the layer testable without a device.
+
+The boundary and performance checks live in `tests/barrier_planner/`.
+They cover read/write on the same resource, same-family cross-queue synchronization, cross-family image ownership transfer,
+multi-stage chains, dependency cycles, missing/weak barriers, and a 10,000-resource/20,000-use frame.
+Run them with:
+
+----
+./tests/barrier_planner/run_checks.sh
+----
+
+or configure the standalone target with CMake.
+The Release benchmark reports the best derivation time over repeated frames and requires the best time to remain below 1 ms.
+
 == Best practice summary
 
 *Do*

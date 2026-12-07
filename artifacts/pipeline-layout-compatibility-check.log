@@ -1,0 +1,54 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/plc-final-verify
+[ 66%] Building CXX object CMakeFiles/plc_layout_compatibility_tests.dir/home/dev/feedback/uid73004/framework/core/pipeline_layout_compatibility.cpp.o
+[ 66%] Building CXX object CMakeFiles/plc_layout_compatibility_tests.dir/test_pipeline_layout_compatibility.cpp.o
+[100%] Linking CXX executable plc_layout_compatibility_tests
+[100%] Built target plc_layout_compatibility_tests
+
+[TEST] empty_layout — 边界1 布局为空: empty signatures group together and stay separate from resource layouts
+
+[TEST] push_constant_mismatch — 边界2 签名相同但 push constant 范围不同: must split into different groups
+
+[TEST] layout_reuse — 边界3 布局被复用: shared layout instance across pipelines and idempotent re-registration
+
+[TEST] oversized_group — 边界4 兼容组过大: threshold guard flags and emits split advice
+
+[TEST] coverage_matrix — set/binding coverage relationship: equal, extra, missing and mismatch cases
+
+[TEST] table_structure — pipeline-signature-group table structure, integrity and text rendering
+
+Pipeline - Layout Signature - Compatibility Group table (3 rows, 2 groups)
+SEQ  PIPELINE_ID  PIPELINE_NAME        LAYOUT_ID  GROUP  SIGNATURE_DIGEST    LAYOUT_SIGNATURE (sets/bindings + push constants)
+------------------------------------------------------------------------------------------------------------------------------
+1    1001         forward_opaque       9001       1      0x27dbe282bfa97bc2  set0{b0:UNIFORM_BUFFER[VERTEX|FRAGMENT]}
+2    1002         forward_transparent  9002       1      0x27dbe282bfa97bc2  set0{b0:UNIFORM_BUFFER[VERTEX|FRAGMENT]}
+3    1003         compute_csm          9003       2      0xeb66731940d75022  set0{b0:STORAGE_BUFFER[COMPUTE]}
+
+Compatibility groups (2)
+Group #1 digest=0x27dbe282bfa97bc2 pipelines=2 layouts=2 canonical_layout=9001
+  signature: set0{b0:UNIFORM_BUFFER[VERTEX|FRAGMENT]}
+  pipeline ids: 1001 1002
+  layout ids: 9001 9002
+Group #2 digest=0xeb66731940d75022 pipelines=1 layouts=1 canonical_layout=9003
+  signature: set0{b0:STORAGE_BUFFER[COMPUTE]}
+  pipeline ids: 1003
+  layout ids: 9003
+
+
+[TEST] performance_1000 — performance gate: grouping 1000 pipelines under 50 ms
+  run 1/3: grouped 1000 pipelines into 8 groups in 1.98784 ms (new groups=8, joined=992, reuse advice=992)
+  run 2/3: grouped 1000 pipelines into 8 groups in 1.40003 ms (new groups=8, joined=992, reuse advice=992)
+  run 3/3: grouped 1000 pipelines into 8 groups in 1.2464 ms (new groups=8, joined=992, reuse advice=992)
+  PERF GATE: best of 3 = 1.2464 ms; limit = 50 ms for 1000 pipelines
+
+============================================================
+Tests run: 7, checks: 126, failures: 0
+[  PASSED  ] all pipeline layout compatibility checks, boundary cases and the 1000-pipeline / 50 ms performance gate
+ALL PIPELINE LAYOUT COMPATIBILITY CHECKS PASSED

@@ -202,6 +202,7 @@ set(CORE_FILES
     core/debug.h
     core/shader_module.h
     core/pipeline_layout.h
+    core/pipeline_layout_compatibility.h
     core/pipeline.h
     core/descriptor_set_layout.h
     core/descriptor_pool.h
@@ -241,6 +242,7 @@ set(CORE_FILES
     core/debug.cpp
     core/image_core.cpp
     core/pipeline_layout.cpp
+    core/pipeline_layout_compatibility.cpp
     core/pipeline.cpp
     core/descriptor_set_layout.cpp
     core/descriptor_pool.cpp

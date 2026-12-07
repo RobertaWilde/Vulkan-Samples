@@ -157,4 +157,12 @@ endif()
 
 # Add vulkan app (runs all samples)
 add_subdirectory(app)
+
+# Headless unit tests and the 1000-pipeline / 50 ms performance gate for the
+# pipeline layout compatibility table. The test target is standalone (the core
+# module has no Vulkan dependency) and is opt-in to keep the default build lean.
+option(VKB_BUILD_LAYOUT_COMPAT_TESTS "Build pipeline layout compatibility unit tests and performance gate" OFF)
+if(VKB_BUILD_LAYOUT_COMPAT_TESTS)
+    add_subdirectory(tests/pipeline_layout_compatibility)
+endif()
 endif ()

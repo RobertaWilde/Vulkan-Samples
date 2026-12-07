@@ -212,4 +212,49 @@ VkShaderStageFlags PipelineLayout::get_push_constant_range_stage(uint32_t size, 
 	}
 	return stages;
 }
+
+PipelineLayoutSignature PipelineLayout::get_compatibility_signature() const
+{
+	PipelineLayoutSignature signature;
+
+	// The descriptor set layouts own the authoritative binding descriptions; use
+	// their explicit set indices because the layout vector order is not the set order.
+	for (const DescriptorSetLayout *descriptor_set_layout : descriptor_set_layouts)
+	{
+		if (descriptor_set_layout == nullptr)
+		{
+			continue;
+		}
+
+		LayoutSetSignature set_signature;
+		set_signature.set_index = descriptor_set_layout->get_index();
+
+		const std::vector<VkDescriptorSetLayoutBinding> &bindings = descriptor_set_layout->get_bindings();
+		const std::vector<VkDescriptorBindingFlagsEXT> &binding_flags =
+		    descriptor_set_layout->get_binding_flags();
+
+		for (size_t binding_index = 0; binding_index < bindings.size(); ++binding_index)
+		{
+			const VkDescriptorBindingFlagsEXT flags =
+			    binding_index < binding_flags.size() ? binding_flags[binding_index] : 0;
+			set_signature.bindings.push_back(
+			    make_layout_binding_signature(bindings[binding_index], static_cast<VkDescriptorBindingFlags>(flags)));
+		}
+
+		signature.sets.push_back(std::move(set_signature));
+	}
+
+	// Push constant ranges are part of the layout signature: equal set/binding
+	// coverage with different ranges lands in a different compatibility group.
+	for (const auto &push_constant_resource : get_resources(vkb::core::ShaderResourceType::PushConstant))
+	{
+		const VkPushConstantRange range{push_constant_resource.stages,
+		                                push_constant_resource.offset,
+		                                push_constant_resource.size};
+		signature.push_constant_ranges.push_back(make_push_constant_range_signature(range));
+	}
+
+	signature.normalize();
+	return signature;
+}
 }        // namespace vkb

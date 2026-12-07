@@ -19,6 +19,7 @@
 
 #include "common/resource_caching.h"
 #include "core/device.h"
+#include "core/util/logging.hpp"
 
 namespace vkb
 {
@@ -32,6 +33,37 @@ T &request_resource(vkb::core::DeviceC &device, ResourceRecord &recorder, std::m
 	auto &res = request_resource(device, &recorder, resources, args...);
 
 	return res;
+}
+
+// Record a pipeline layout instance when it is created/cached so the
+// compatibility table can group it by signature.
+void record_layout_creation(PipelineLayoutCompatibilityTable &compatibility_table, const PipelineLayout &layout)
+{
+	compatibility_table.register_layout_instance(reinterpret_cast<uint64_t>(layout.get_handle()),
+	                                            layout.get_compatibility_signature());
+}
+
+// Group a pipeline at creation time and surface reuse / oversized-group advice.
+void record_pipeline_creation(PipelineLayoutCompatibilityTable &compatibility_table, const Pipeline &pipeline,
+                              const PipelineLayout &layout, const char *pipeline_kind)
+{
+	PipelineCreationRecord record;
+	record.pipeline_id   = reinterpret_cast<uint64_t>(pipeline.get_handle());
+	record.pipeline_name = pipeline_kind;
+	record.layout_id     = reinterpret_cast<uint64_t>(layout.get_handle());
+	record.signature     = layout.get_compatibility_signature();
+
+	const PipelineGroupingResult result = compatibility_table.register_pipeline(record);
+
+	for (const ReuseSuggestion &notice : result.notices)
+	{
+		LOGW("{}", notice.message);
+	}
+	if (result.suggestion.action == ReuseAction::ReuseCompatibleLayout ||
+	    result.suggestion.action == ReuseAction::ReuseSharedLayoutInstance)
+	{
+		LOGD("Pipeline layout compatibility: {}", result.suggestion.message);
+	}
 }
 }        // namespace
 
@@ -65,7 +97,9 @@ vkb::core::ShaderModuleC &ResourceCache::request_shader_module(VkShaderStageFlag
 
 PipelineLayout &ResourceCache::request_pipeline_layout(const std::vector<vkb::core::ShaderModuleC *> &shader_modules)
 {
-	return request_resource(device, recorder, pipeline_layout_mutex, state.pipeline_layouts, shader_modules);
+	auto &layout = request_resource(device, recorder, pipeline_layout_mutex, state.pipeline_layouts, shader_modules);
+	record_layout_creation(pipeline_layout_compatibility_table, layout);
+	return layout;
 }
 
 DescriptorSetLayout &ResourceCache::request_descriptor_set_layout(const uint32_t                                 set_index,
@@ -77,12 +111,20 @@ DescriptorSetLayout &ResourceCache::request_descriptor_set_layout(const uint32_t
 
 GraphicsPipeline &ResourceCache::request_graphics_pipeline(vkb::rendering::PipelineStateC &pipeline_state)
 {
-	return request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines, pipeline_cache, pipeline_state);
+	auto &pipeline =
+	    request_resource(device, recorder, graphics_pipeline_mutex, state.graphics_pipelines, pipeline_cache, pipeline_state);
+	record_pipeline_creation(pipeline_layout_compatibility_table, pipeline,
+	                         pipeline_state.get_pipeline_layout(), "graphics-pipeline");
+	return pipeline;
 }
 
 ComputePipeline &ResourceCache::request_compute_pipeline(vkb::rendering::PipelineStateC &pipeline_state)
 {
-	return request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines, pipeline_cache, pipeline_state);
+	auto &pipeline =
+	    request_resource(device, recorder, compute_pipeline_mutex, state.compute_pipelines, pipeline_cache, pipeline_state);
+	record_pipeline_creation(pipeline_layout_compatibility_table, pipeline,
+	                         pipeline_state.get_pipeline_layout(), "compute-pipeline");
+	return pipeline;
 }
 
 DescriptorSet &ResourceCache::request_descriptor_set(DescriptorSetLayout &descriptor_set_layout, const BindingMap<VkDescriptorBufferInfo> &buffer_infos, const BindingMap<VkDescriptorImageInfo> &image_infos)
@@ -105,6 +147,10 @@ void ResourceCache::clear_pipelines()
 {
 	state.graphics_pipelines.clear();
 	state.compute_pipelines.clear();
+	// Pipeline handles are destroyed above; drop their grouping rows so a later
+	// recreation starts from a consistent table (layout signatures are re-recorded
+	// through the pipeline creation hooks).
+	pipeline_layout_compatibility_table.clear();
 }
 
 void ResourceCache::update_descriptor_sets(const std::vector<core::ImageView> &old_views, const std::vector<core::ImageView> &new_views)

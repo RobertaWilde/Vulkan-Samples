@@ -19,6 +19,7 @@
 
 #include "common/helpers.h"
 #include "common/vk_common.h"
+#include "core/pipeline_layout_compatibility.h"
 #include "core/descriptor_set_layout.h"
 #include "core/shader_module.h"
 
@@ -56,6 +57,10 @@ class PipelineLayout
 	DescriptorSetLayout &get_descriptor_set_layout(const uint32_t set_index) const;
 
 	VkShaderStageFlags get_push_constant_range_stage(uint32_t size, uint32_t offset = 0) const;
+
+	/// Build the canonical compatibility signature (set/binding coverage plus push
+	/// constant ranges) of this layout for the pipeline-layout compatibility table.
+	PipelineLayoutSignature get_compatibility_signature() const;
 
   private:
 	vkb::core::DeviceC &device;

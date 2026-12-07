@@ -26,6 +26,7 @@
 #include "core/descriptor_set.h"
 #include "core/descriptor_set_layout.h"
 #include "core/framebuffer.h"
+#include "core/pipeline_layout_compatibility.h"
 #include "core/pipeline.h"
 #include "resource_record.h"
 #include "resource_replay.h"
@@ -109,6 +110,19 @@ class ResourceCache
 
 	ComputePipeline &request_compute_pipeline(vkb::rendering::PipelineStateC &pipeline_state);
 
+	/// The "pipeline - layout signature - compatibility group" table. Pipelines and
+	/// layouts are grouped here at creation time; reuse suggestions are available
+	/// through the returned registration results and `PipelineLayoutCompatibilityTable::suggestions`.
+	PipelineLayoutCompatibilityTable &get_pipeline_layout_compatibility_table()
+	{
+		return pipeline_layout_compatibility_table;
+	}
+
+	const PipelineLayoutCompatibilityTable &get_pipeline_layout_compatibility_table() const
+	{
+		return pipeline_layout_compatibility_table;
+	}
+
 	DescriptorSet &request_descriptor_set(DescriptorSetLayout                      &descriptor_set_layout,
 	                                      const BindingMap<VkDescriptorBufferInfo> &buffer_infos,
 	                                      const BindingMap<VkDescriptorImageInfo>  &image_infos);
@@ -143,6 +157,8 @@ class ResourceCache
 	VkPipelineCache pipeline_cache{VK_NULL_HANDLE};
 
 	ResourceCacheState state;
+
+	PipelineLayoutCompatibilityTable pipeline_layout_compatibility_table;
 
 	std::mutex descriptor_set_mutex;
 

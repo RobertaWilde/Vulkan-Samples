@@ -1,0 +1,33 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/dz/final-check2
+[ 50%] Building CXX object CMakeFiles/vkb_depth_precision_check.dir/depth_precision_check.cpp.o
+[100%] Linking CXX executable vkb_depth_precision_check
+[100%] Built target vkb_depth_precision_check
+[ RUN      ] camera range and reversed depth mapping
+[       OK ] camera range and reversed depth mapping
+[ RUN      ] D32-style float depth over real terrain separations
+[ INFO    ] separation=0.10 pairs=5116 conflicts=0 minimum_ulp_gap=4264.50
+[ INFO    ] separation=2.00 pairs=5078 conflicts=0 minimum_ulp_gap=84495.50
+[ INFO    ] separation=8.00 pairs=4958 conflicts=0 minimum_ulp_gap=328264.50
+[       OK ] D32-style float depth over real terrain separations
+[ RUN      ] D24_UNORM fallback over real terrain separations
+[ INFO    ] separation=0.10 pairs=5116 conflicts=0
+[ INFO    ] separation=2.00 pairs=5078 conflicts=0
+[ INFO    ] separation=8.00 pairs=4958 conflicts=0
+[       OK ] D24_UNORM fallback over real terrain separations
+[ RUN      ] extreme camera distances stay inside the depth range
+[ INFO    ] samples=100001 non_finite=0 out_of_range=0 reordering=0
+[       OK ] extreme camera distances stay inside the depth range
+[ RUN      ] projection depth evaluation overhead gate
+[ BENCHMARK ] depth evaluation iterations=200000 old_best=1.299 ns/op new_best=1.299 ns/op ratio=1.0002 gate<=1.05 PASS
+[       OK ] projection depth evaluation overhead gate
+
+checks=10028 failures=0
+[  PASSED  ] all terrain depth precision checks and performance gate

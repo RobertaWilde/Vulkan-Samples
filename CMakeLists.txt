@@ -141,6 +141,12 @@ include(sample_helper)
 include(check_atomic)
 include(component_helper)
 
+option(VKB_BUILD_DEPTH_PRECISION_TESTS "Build terrain depth precision checks" OFF)
+
+if(VKB_BUILD_DEPTH_PRECISION_TESTS)
+    add_subdirectory(tests/depth_precision)
+endif()
+
 # Add third party libraries
 add_subdirectory(third_party)
 

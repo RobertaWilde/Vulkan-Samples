@@ -1,0 +1,33 @@
+= Terrain depth precision checks
+
+This directory contains a dependency-free regression check for the terrain
+tessellation sample's reversed-Z camera range.
+
+The check verifies that:
+
+* the configured far/near ratio is exactly 100000 and the reversed projection
+  maps the near and far planes to depth 1 and 0, with a monotonic, invertible
+  mapping;
+* D32-style float depth and the D24_UNORM fallback keep adjacent terrain
+  samples distinguishable (zero depth conflicts) across the visible terrain
+  range for the real surface separations produced by tessellation;
+* depth values stay finite, ordered and inside [0, 1] across the full
+  logarithmic distance sweep, so extreme camera positions cannot flicker;
+* the projection depth evaluation cost stays within the 1.05 frame-time gate
+  of the previous 512/0.1 reversed range.
+
+Run it standalone with:
+
+[source,sh]
+----
+tests/depth_precision/run_checks.sh
+----
+
+or from the project build with:
+
+[source,sh]
+----
+cmake -S . -B build -DVKB_BUILD_DEPTH_PRECISION_TESTS=ON
+cmake --build build --target vkb_depth_precision_check
+ctest --test-dir build/tests/depth_precision --output-on-failure
+----

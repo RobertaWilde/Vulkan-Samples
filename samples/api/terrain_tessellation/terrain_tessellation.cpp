@@ -21,6 +21,7 @@
 
 #include "terrain_tessellation.h"
 
+#include "common/depth_precision.h"
 #include "heightmap.h"
 
 TerrainTessellation::TerrainTessellation()
@@ -698,9 +699,16 @@ bool TerrainTessellation::prepare(const vkb::ApplicationOptions &options)
 		return false;
 	}
 
-	// Note: Using reversed depth-buffer for increased precision, so Znear and Zfar are flipped
+	// Reversed depth: arguments are (far, near) and the pipeline compares
+	// with GREATER against a zero clear value.  A 100000 far/near ratio keeps
+	// distant terrain inside the frustum at extreme camera distances while
+	// reversed-Z preserves precision over the visible range, so no per-frame
+	// depth work is added.
 	camera.type = vkb::CameraType::FirstPerson;
-	camera.set_perspective(60.0f, static_cast<float>(width) / static_cast<float>(height), 512.0f, 0.1f);
+	camera.set_perspective(60.0f,
+	                       static_cast<float>(width) / static_cast<float>(height),
+	                       vkb::depth::kTerrainFarClip,
+	                       vkb::depth::kTerrainNearClip);
 	camera.set_rotation(glm::vec3(-12.0f, 159.0f, 0.0f));
 	camera.set_translation(glm::vec3(18.0f, 22.5f, 57.5f));
 	camera.translation_speed = 7.5f;

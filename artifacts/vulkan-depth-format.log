@@ -1,0 +1,40 @@
+Vulkan depth format probe
+generated_utc=2026-12-08T19:37:18Z
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
+
+== physical device ==
+Devices:
+========
+GPU0:
+	apiVersion         = 1.4.335
+	driverVersion      = 26.0.8
+	vendorID           = 0x10005
+	deviceID           = 0x0000
+	deviceType         = PHYSICAL_DEVICE_TYPE_CPU
+	deviceName         = llvmpipe (LLVM 21.1.8, 256 bits)
+
+== depth format group ==
+Common Format Group[30]:
+Formats: count = 5
+	FORMAT_D16_UNORM
+	FORMAT_X8_D24_UNORM_PACK32
+	FORMAT_D32_SFLOAT
+	FORMAT_D24_UNORM_S8_UINT
+	FORMAT_D32_SFLOAT_S8_UINT
+Properties:
+	linearTilingFeatures:
+		None
+	optimalTilingFeatures: count = 10
+		FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT
+		FORMAT_FEATURE_2_DEPTH_STENCIL_ATTACHMENT_BIT
+		FORMAT_FEATURE_2_BLIT_SRC_BIT
+		FORMAT_FEATURE_2_BLIT_DST_BIT
+		FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT
+		FORMAT_FEATURE_2_TRANSFER_SRC_BIT
+		FORMAT_FEATURE_2_TRANSFER_DST_BIT
+		FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_MINMAX_BIT
+		FORMAT_FEATURE_2_SAMPLED_IMAGE_DEPTH_COMPARISON_BIT
+		FORMAT_FEATURE_2_COPY_IMAGE_INDIRECT_DST_BIT_KHR
+	bufferFeatures:
+		None
+

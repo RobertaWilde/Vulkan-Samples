@@ -1,0 +1,29 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/vkb-resmatrix-final
+[ 50%] Building CXX object CMakeFiles/vkb_resolution_matrix_check.dir/resolution_matrix_check.cpp.o
+[100%] Linking CXX executable vkb_resolution_matrix_check
+[100%] Built target vkb_resolution_matrix_check
+[ RUN      ] extent selection across the resolution matrix
+[       OK ] extent selection across the resolution matrix
+[ RUN      ] undefined surface extent falls back to the window
+[       OK ] undefined surface extent falls back to the window
+[ RUN      ] frame reconciliation matches the swapchain image count
+[       OK ] frame reconciliation matches the swapchain image count
+[ RUN      ] tightly packed readback shows no diagonal shear
+[       OK ] tightly packed readback shows no diagonal shear
+[ RUN      ] 100 resolution switches leave no cumulative misalignment
+[ INFO    ] switches=100 recreations=100 cumulative_shear=0
+[       OK ] 100 resolution switches leave no cumulative misalignment
+[ RUN      ] frame time overhead gate
+[ BENCHMARK ] frame bookkeeping iterations=20000 old_best=297.466 ns/op new_best=299.994 ns/op ratio=1.0085 gate<=1.05 PASS
+[       OK ] frame time overhead gate
+
+checks=433 failures=0
+[  PASSED  ] all resolution matrix checks and performance gate

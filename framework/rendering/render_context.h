@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "common/resolution_matrix.h"
 #include "common/vk_common.h"
 #include "core/device.h"
 #include "core/hpp_swapchain.h"
@@ -617,7 +618,12 @@ inline bool RenderContext<bindingType>::handle_surface_changes(bool force_update
 
 	if (cur_extent.width == 0xFFFFFFFF || cur_extent.height == 0xFFFFFFFF)
 	{
-		return false;
+		// The surface delegates the extent to the application (headless
+		// surfaces, some compositors) and never reports the new size through
+		// its capabilities.  Track the window instead of keeping a stale
+		// extent, otherwise the swapchain and the window drift apart on
+		// resize and frames are consumed with the wrong dimensions.
+		cur_extent = vk::Extent2D{window.get_extent().width, window.get_extent().height};
 	}
 
 	// Only recreate the swapchain if the dimensions have changed;
@@ -719,6 +725,18 @@ inline void RenderContext<bindingType>::recreate()
 		++frame_it;
 	}
 
+	// Drop frames that no longer map to a swapchain image.  They hold
+	// destroyed images and stale extents, so keeping them lets misalignment
+	// accumulate over repeated resolution switches.
+	const auto reconciliation = vkb::resolution::reconcile_frames(static_cast<uint32_t>(frames.size()),
+	                                                              static_cast<uint32_t>(swapchain->get_images().size()));
+	if (reconciliation.frames_to_trim > 0)
+	{
+		frames.resize(reconciliation.target_count);
+	}
+	active_frame_index = vkb::resolution::reconcile_active_frame_index(active_frame_index,
+	                                                                   static_cast<uint32_t>(frames.size()));
+
 	device.get_resource_cache().clear_framebuffers();
 }
 
@@ -737,10 +755,29 @@ inline void RenderContext<bindingType>::recreate_swapchain()
 	{
 		vkb::core::HPPImage swapchain_image{device, image_handle, extent, swapchain->get_format(), swapchain->get_usage()};
 		auto                render_target = create_render_target_func(std::move(swapchain_image));
-		(*frame_it)->update_render_target(std::move(render_target));
+
+		if (frame_it != frames.end())
+		{
+			(*frame_it)->update_render_target(std::move(render_target));
+		}
+		else
+		{
+			// Create a new frame if the new swapchain has more images than current frames
+			frames.emplace_back(std::make_unique<vkb::rendering::RenderFrameCpp>(device, std::move(render_target), thread_count));
+		}
 
 		++frame_it;
 	}
+
+	// See recreate(): frames must not outlive their swapchain image.
+	const auto reconciliation = vkb::resolution::reconcile_frames(static_cast<uint32_t>(frames.size()),
+	                                                              static_cast<uint32_t>(swapchain->get_images().size()));
+	if (reconciliation.frames_to_trim > 0)
+	{
+		frames.resize(reconciliation.target_count);
+	}
+	active_frame_index = vkb::resolution::reconcile_active_frame_index(active_frame_index,
+	                                                                   static_cast<uint32_t>(frames.size()));
 }
 
 template <vkb::BindingType bindingType>

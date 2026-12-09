@@ -17,6 +17,7 @@
 
 #include "core/swapchain.h"
 
+#include "common/resolution_matrix.h"
 #include "common/strings.h"
 #include "core/util/logging.hpp"
 #include "device.h"
@@ -51,28 +52,21 @@ inline VkExtent2D choose_extent(VkExtent2D        request_extent,
                                 const VkExtent2D &max_image_extent,
                                 const VkExtent2D &current_extent)
 {
-	if (current_extent.width == 0xFFFFFFFF)
-	{
-		return request_extent;
-	}
+	const auto chosen = vkb::resolution::choose_surface_extent({request_extent.width, request_extent.height},
+	                                                           {min_image_extent.width, min_image_extent.height},
+	                                                           {max_image_extent.width, max_image_extent.height},
+	                                                           {current_extent.width, current_extent.height});
 
-	if (request_extent.width < 1 || request_extent.height < 1)
+	if (current_extent.width != 0xFFFFFFFF && (request_extent.width < 1 || request_extent.height < 1))
 	{
 		LOGW("(Swapchain) Image extent ({}, {}) not supported. Selecting ({}, {}).",
 		     request_extent.width,
 		     request_extent.height,
 		     current_extent.width,
 		     current_extent.height);
-		return current_extent;
 	}
 
-	request_extent.width = std::max(request_extent.width, min_image_extent.width);
-	request_extent.width = std::min(request_extent.width, max_image_extent.width);
-
-	request_extent.height = std::max(request_extent.height, min_image_extent.height);
-	request_extent.height = std::min(request_extent.height, max_image_extent.height);
-
-	return request_extent;
+	return {chosen.width, chosen.height};
 }
 
 inline VkPresentModeKHR choose_present_mode(VkPresentModeKHR                     request_present_mode,

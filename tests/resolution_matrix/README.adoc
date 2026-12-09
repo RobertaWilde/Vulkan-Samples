@@ -1,0 +1,24 @@
+= Resolution matrix checks
+
+Validates the invariants that keep the rendered frame free of diagonal
+misaligned bands at any resolution:
+
+* `framework/common/resolution_matrix.h` defines the extent-selection,
+  frame-reconciliation and packed-readback contract used by the framework's
+  swapchain recreation path.
+* For every resolution in the matrix (including odd sizes such as 1365x767)
+  the extent a frame is rendered with equals the extent it is consumed with,
+  so the accumulated diagonal shear is zero.
+* One hundred simulated resolution switches leave no cumulative misalignment:
+  the frame bookkeeping is reconciled with the swapchain image count after
+  every recreation, so no stale extent or destroyed image survives.
+* A benchmark gate keeps the extent-selection overhead at or below 1.05x of
+  the previous logic; the fix touches only the resize path and adds no
+  per-frame work.
+
+Run the checks standalone:
+
+  tests/resolution_matrix/run_checks.sh
+
+Or through the main build with `-DVKB_BUILD_RESOLUTION_MATRIX_TESTS=ON` and
+`ctest -R resolution_matrix_check`.

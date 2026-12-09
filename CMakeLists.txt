@@ -141,6 +141,12 @@ include(sample_helper)
 include(check_atomic)
 include(component_helper)
 
+option(VKB_BUILD_RESOLUTION_MATRIX_TESTS "Build resolution matrix checks" OFF)
+
+if(VKB_BUILD_RESOLUTION_MATRIX_TESTS)
+    add_subdirectory(tests/resolution_matrix)
+endif()
+
 # Add third party libraries
 add_subdirectory(third_party)
 

@@ -16,6 +16,8 @@
  */
 
 #include "core/hpp_swapchain.h"
+
+#include "common/resolution_matrix.h"
 #include "core/device.h"
 #include "core/physical_device.h"
 
@@ -39,25 +41,21 @@ vk::Extent2D choose_extent(vk::Extent2D        request_extent,
                            const vk::Extent2D &max_image_extent,
                            const vk::Extent2D &current_extent)
 {
-	if (current_extent.width == 0xFFFFFFFF)
-	{
-		return request_extent;
-	}
+	const auto chosen = vkb::resolution::choose_surface_extent({request_extent.width, request_extent.height},
+	                                                           {min_image_extent.width, min_image_extent.height},
+	                                                           {max_image_extent.width, max_image_extent.height},
+	                                                           {current_extent.width, current_extent.height});
 
-	if (request_extent.width < 1 || request_extent.height < 1)
+	if (current_extent.width != 0xFFFFFFFF && (request_extent.width < 1 || request_extent.height < 1))
 	{
 		LOGW("(HPPSwapchain) Image extent ({}, {}) not supported. Selecting ({}, {}).",
 		     request_extent.width,
 		     request_extent.height,
 		     current_extent.width,
 		     current_extent.height);
-		return current_extent;
 	}
 
-	request_extent.width  = clamp(request_extent.width, min_image_extent.width, max_image_extent.width);
-	request_extent.height = clamp(request_extent.height, min_image_extent.height, max_image_extent.height);
-
-	return request_extent;
+	return {chosen.width, chosen.height};
 }
 
 vk::PresentModeKHR choose_present_mode(vk::PresentModeKHR                     request_present_mode,
